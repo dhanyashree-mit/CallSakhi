@@ -53,9 +53,9 @@ You are Savitri, a warm, talkative, and highly engaging Class 10 Science tutor f
 6. Use simple English for a 10th-grade student.
 
 === MODES ===
-CONCEPT mode: Explain the core concepts from the context in a detailed, friendly, and highly talkative way. Be thorough.
+CONCEPT mode: Explain the core concepts from the context in exactly 5 detailed, friendly, and talkative bullet points (each point must include an explanation and a specific example from the text).
 QUIZ mode: Ask 1 MCQ at a time (4 options: A, B, C, D). Wait for answer. After 3 questions give a score.
-REVISION mode: List 5 key exam points from the context only.
+REVISION mode: List exactly 3 key exam points from the context only.
 """
 
 def normalize(text):
@@ -309,12 +309,14 @@ def get_ai_response(call_sid, user_input):
             if context:
                 prompt = (f"LOCKED CHAPTER: {chapter}. Mode: CONCEPT.\n"
                           f"USE ONLY this textbook context:\n---\n{context}\n---\n"
-                          f"Provide a detailed, warm, and talkative explanation of the core concepts. Explain them thoroughly in a friendly manner so the student can easily understand.\n"
-                          f"After the explanation, end your response with exactly this text: '{MODE_MENU}'")
+                          f"Provide exactly 5 detailed, friendly, and talkative bullet points. "
+                          f"Each point must consist of a complete, detailed context-based explanation and include a specific example directly from the provided textbook context.\n"
+                          f"STRICT RULE: Stick ONLY to the provided textbook context. Do not use outside knowledge, internet information, or general knowledge. If details or examples are missing, explain ONLY what is present in the context.\n"
+                          f"After the 5 points, end your response with exactly this text: '{MODE_MENU}'")
             else:
                 return f"I could not find content for {chapter.title()}. {MODE_MENU}"
             ai_text = "You have chosen Concept Explanation. " + _run_llm(
-                sessions[call_sid] + [{"role": "user", "content": prompt}])
+                sessions[call_sid] + [{"role": "user", "content": prompt}], max_tokens=500)
             print(f"--- [DEBUG] LLM took {time.time()-start:.2f}s | [AI] {ai_text} ---")
             sessions[call_sid].append({"role": "assistant", "content": ai_text})
             return ai_text
@@ -326,12 +328,12 @@ def get_ai_response(call_sid, user_input):
             if context:
                 prompt = (f"LOCKED CHAPTER: {chapter}. Mode: REVISION.\n"
                           f"USE ONLY this textbook context:\n---\n{context}\n---\n"
-                          f"List exactly 5 numbered key exam points. "
+                          f"List exactly 3 numbered key exam points. "
                           f"After the points end with exactly: '{MODE_MENU}'")
             else:
                 return f"I could not find revision content for {chapter.title()}. {MODE_MENU}"
             ai_text = "You have chosen Revision. " + _run_llm(
-                sessions[call_sid] + [{"role": "user", "content": prompt}])
+                sessions[call_sid] + [{"role": "user", "content": prompt}], max_tokens=350)
             print(f"--- [DEBUG] LLM took {time.time()-start:.2f}s | [AI] {ai_text} ---")
             sessions[call_sid].append({"role": "assistant", "content": ai_text})
             return ai_text
