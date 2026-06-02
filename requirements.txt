@@ -12,3 +12,5 @@ langchain-community
 pypdf
 pymongo[srv]
 langchain-mongodb
+httpx
+certifi

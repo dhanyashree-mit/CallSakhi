@@ -1,21 +1,29 @@
-from supabase import create_client
 import os
+import httpx
 from dotenv import load_dotenv
 
 load_dotenv()
 
-url = os.getenv("SUPABASE_URL")
-key = os.getenv("SUPABASE_KEY")
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
-supabase = create_client(url, key)
+_headers = {
+    "apikey": SUPABASE_KEY,
+    "Authorization": f"Bearer {SUPABASE_KEY}",
+    "Content-Type": "application/json",
+    "Prefer": "return=minimal",
+}
 
 def save_message(call_sid, speaker, message):
-    data = {
-        "call_sid": call_sid,
-        "speaker": speaker,
-        "message": message
-    }
-
-    supabase.table("call_messages").insert(data).execute()
-
-    print(f"[DB] Saved {speaker} message")
+    try:
+        data = {
+            "call_sid": call_sid,
+            "speaker": speaker,
+            "message": message,
+        }
+        url = f"{SUPABASE_URL}/rest/v1/call_messages"
+        response = httpx.post(url, json=data, headers=_headers)
+        response.raise_for_status()
+        print(f"[DB] Saved {speaker} message")
+    except Exception as e:
+        print(f"[DB ERROR] Failed to save {speaker} message to Supabase: {e}")

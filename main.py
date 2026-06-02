@@ -1,11 +1,11 @@
 import os
 import re
 import time
+from datetime import datetime, timezone
 from services.db_service import save_message
 from groq import Groq
 from fastapi import FastAPI, Form, Response, BackgroundTasks, Request
 from twilio.rest import Client
-from datetime import datetime
 from twilio.twiml.voice_response import VoiceResponse
 from dotenv import load_dotenv
 from langchain_community.embeddings import HuggingFaceEmbeddings
@@ -40,9 +40,9 @@ try:
 except Exception as e:
     print(f"--- [ERROR] Initialization failed: {e} ---")
 
-# Savitri Prompt - STRICT rules to prevent hallucination
+# Savitri Prompt - Warm, talkative, and engaging tutor
 SAVITRI_PROMPT = """
-You are Savitri, a strict Class 10 Science tutor for Indian students.
+You are Savitri, a warm, talkative, and highly engaging Class 10 Science tutor for Indian students.
 
 === ABSOLUTE RULES (NEVER BREAK THESE) ===
 1. You will be told which chapter is locked. NEVER mention or teach any other chapter.
@@ -53,7 +53,7 @@ You are Savitri, a strict Class 10 Science tutor for Indian students.
 6. Use simple English for a 10th-grade student.
 
 === MODES ===
-CONCEPT mode: Extract key concepts from the context using bullet points.
+CONCEPT mode: Explain the core concepts from the context in a detailed, friendly, and highly talkative way. Be thorough.
 QUIZ mode: Ask 1 MCQ at a time (4 options: A, B, C, D). Wait for answer. After 3 questions give a score.
 REVISION mode: List 5 key exam points from the context only.
 """
@@ -87,13 +87,12 @@ def load_db():
 
     try:
         print("--- [AI] Connecting to MongoDB Atlas... ---", flush=True)
-        # Using both options for maximum compatibility
+        # Python 3.11 is stable and doesn't need the 3.14 SSL hacks
         client = MongoClient(
-            current_uri, 
+            current_uri,
             tls=True,
             tlsCAFile=certifi.where(),
-            # tlsAllowInvalidCertificates=True, 
-            serverSelectionTimeoutMS=30000 
+            serverSelectionTimeoutMS=3000 
         )
         
         print("--- [AI] Pinging MongoDB... ---", flush=True)
@@ -220,7 +219,7 @@ def get_ai_response(call_sid, user_input):
                 "mode": None,
                 "quiz_q_num": 0, "quiz_score": 0,
                 "quiz_awaiting_answer": False, "quiz_correct_answer": None,
-                "start_time": datetime.utcnow().isoformat() + "Z", "engagement_score": 0
+                "start_time": datetime.now(timezone.utc).isoformat(), "engagement_score": 0
             }
 
         state = session_state[call_sid]
@@ -310,8 +309,8 @@ def get_ai_response(call_sid, user_input):
             if context:
                 prompt = (f"LOCKED CHAPTER: {chapter}. Mode: CONCEPT.\n"
                           f"USE ONLY this textbook context:\n---\n{context}\n---\n"
-                          f"Extract up to 3 clear bullet points explaining the core concepts. If the context is limited, extract what you can.\n"
-                          f"After the points, end your response with exactly this text: '{MODE_MENU}'")
+                          f"Provide a detailed, warm, and talkative explanation of the core concepts. Explain them thoroughly in a friendly manner so the student can easily understand.\n"
+                          f"After the explanation, end your response with exactly this text: '{MODE_MENU}'")
             else:
                 return f"I could not find content for {chapter.title()}. {MODE_MENU}"
             ai_text = "You have chosen Concept Explanation. " + _run_llm(
@@ -507,7 +506,10 @@ async def handle_response(CallSid: str = Form(None), SpeechResult: str = Form(No
     
     user_input = Digits or SpeechResult
     # call summary
-    save_message(CallSid, "student", user_input)
+    try:
+        save_message(CallSid, "student", user_input)
+    except Exception as e:
+        print(f"--- [WARNING] Could not save student message: {e} ---")
     print(f"--- [RESPONSE] CallSid: {CallSid}, User said/typed: {user_input} ---")
     response = VoiceResponse()
     
@@ -545,7 +547,10 @@ async def handle_response(CallSid: str = Form(None), SpeechResult: str = Form(No
         return Response(content=str(response), media_type="application/xml")
 
     ai_text = get_ai_response(CallSid, user_input)
-    save_message(CallSid, "agent", ai_text)
+    try:
+        save_message(CallSid, "agent", ai_text)
+    except Exception as e:
+        print(f"--- [WARNING] Could not save agent message: {e} ---")
     if any(bye in ai_text.lower() for bye in ["goodbye", "namaste and goodbye"]):
         response.say(ai_text, voice=VOICE_NAME, language=LANGUAGE_CODE)
         response.hangup()
