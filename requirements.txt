@@ -14,3 +14,6 @@ pymongo[srv]
 langchain-mongodb
 httpx
 certifi
+streamlit
+pandas
+plotly
