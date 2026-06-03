@@ -12,6 +12,23 @@ from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_mongodb import MongoDBAtlasVectorSearch
 from pymongo import MongoClient
 import certifi
+import sys
+
+# Global safe print override to prevent UnicodeEncodeError anywhere on Windows systems
+import builtins
+_original_print = builtins.print
+def safe_print(*args, **kwargs):
+    try:
+        encoding = getattr(sys.stdout, 'encoding', None) or 'utf-8'
+        safe_args = [
+            str(arg).encode(encoding, errors='replace').decode(encoding)
+            for arg in args
+        ]
+        _original_print(*safe_args, **kwargs)
+    except Exception:
+        _original_print(*args, **kwargs)
+
+builtins.print = safe_print
 
 # Load environment variables
 # Load environment variables from absolute path
@@ -40,9 +57,9 @@ try:
 except Exception as e:
     print(f"--- [ERROR] Initialization failed: {e} ---")
 
-# Savitri Prompt - Warm, talkative, and engaging tutor
-SAVITRI_PROMPT = """
-You are Savitri, a warm, talkative, and highly engaging Class 10 Science tutor for Indian students.
+# CallSakhi Prompt - Warm, friendly, and engaging study friend
+CALLSAKHI_PROMPT = """
+You are CallSakhi, a warm, friendly, talkative, and highly engaging Class 10 Science tutor and study friend for Indian students. Speak in a friendly, conversational, and encouraging tone, like a supportive peer who makes learning fun.
 
 === ABSOLUTE RULES (NEVER BREAK THESE) ===
 1. You will be told which chapter is locked. NEVER mention or teach any other chapter.
@@ -56,6 +73,7 @@ You are Savitri, a warm, talkative, and highly engaging Class 10 Science tutor f
 CONCEPT mode: Explain the core concepts from the context in a detailed, friendly, and highly talkative way. Be thorough.
 QUIZ mode: Ask 1 MCQ at a time (4 options: A, B, C, D). Wait for answer. After 3 questions give a score.
 REVISION mode: List 5 key exam points from the context only.
+DOUBTS mode: Answer the user's specific doubts or questions about the chapter using the textbook context. Keep answers warm, friendly, clear, and direct.
 """
 
 def normalize(text):
@@ -156,6 +174,32 @@ def get_chapter_from_input(user_input):
     if user_input_norm in CHAPTER_MAPPING:
         return CHAPTER_MAPPING[user_input_norm], user_input_norm
     
+    # Handle numbers spoken as words or ordinal names (e.g. "chapter one", "first chapter")
+    word_to_num = {
+        "one": "1", "first": "1",
+        "two": "2", "second": "2",
+        "three": "3", "third": "3",
+        "four": "4", "fourth": "4",
+        "five": "5", "fifth": "5",
+        "six": "6", "sixth": "6",
+        "seven": "7", "seventh": "7",
+        "eight": "8", "eighth": "8",
+        "nine": "9", "ninth": "9",
+        "ten": "10", "tenth": "10",
+        "eleven": "11", "eleventh": "11",
+        "twelve": "12", "twelfth": "12",
+        "thirteen": "13", "thirteenth": "13"
+    }
+    
+    # Check if any word in user input is a digit or mapping
+    words = user_input_norm.split()
+    for word in words:
+        if word in CHAPTER_MAPPING:
+            return CHAPTER_MAPPING[word], word
+        if word in word_to_num:
+            num = word_to_num[word]
+            return CHAPTER_MAPPING[num], num
+    
     # Robust matching: remove punctuation and handle minor variations
     def clean_text(t):
         # Remove common punctuation and normalize spaces
@@ -173,6 +217,48 @@ def get_chapter_from_input(user_input):
         if cleaned_name in cleaned_input or cleaned_input in cleaned_name:
             return name, num
             
+    # Unique Keyword fallback
+    input_words = cleaned_input.split()
+    for num, keywords in UNIQUE_KEYWORDS:
+        for kw in keywords:
+            cleaned_kw = clean_text(kw)
+            if cleaned_kw in input_words:
+                print(f"--- [KEYWORD MATCH] Found chapter '{num}' via keyword '{kw}' for input '{user_input}' ---")
+                return CHAPTER_MAPPING[num], num
+
+    # LLM Fallback (extremely robust fallback using Llama model)
+    try:
+        prompt = (
+            "You are an expert intent parser. The user is calling a tutor bot and wants to select a science chapter.\n"
+            "Here are the available chapters:\n"
+            "1: chemical reactions and equations\n"
+            "2: acids, bases and salts\n"
+            "3: metals and non-metals\n"
+            "4: carbon and its compounds\n"
+            "5: life processes\n"
+            "6: control and coordination\n"
+            "7: how do organisms reproduce\n"
+            "8: heredity\n"
+            "9: light – reflection and refraction\n"
+            "10: the human eye and the colourful world\n"
+            "11: electricity\n"
+            "12: magnetic effects of electric current\n"
+            "13: our environment\n\n"
+            f"The user said: '{user_input}'\n\n"
+            "Identify if they are referring to one of these 13 chapters. If they are, output ONLY the chapter number as a single integer (1 to 13). If they are not or you are unsure, output 'NONE'. Do not include any other text."
+        )
+        completion = groq_client.chat.completions.create(
+            model="llama-3.1-8b-instant",
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=10
+        )
+        res = completion.choices[0].message.content.strip()
+        print(f"--- [AI FALLBACK] Chapter parsed via LLM: '{res}' for input: '{user_input}' ---")
+        if res.isdigit() and res in CHAPTER_MAPPING:
+            return CHAPTER_MAPPING[res], res
+    except Exception as e:
+        print(f"--- [WARNING] LLM Chapter parse fallback failed: {e} ---")
+
     return None, None
 
 def get_relevant_context(query, chapter=None):
@@ -196,7 +282,40 @@ def get_relevant_context(query, chapter=None):
         print("--- [ERROR] Vector Search not initialized ---")
     return ""
 
-MODE_MENU = "Press 1 for Concept Explanation, 2 for Quiz, or 3 for Revision."
+MODE_MENU = "What would you like to do? Concept explanation, quiz, revision, or ask doubts?"
+
+CHAPTER_HINTS = (
+    "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, "
+    "one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve, thirteen, "
+    "first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, "
+    "chemical reactions and equations, acids bases and salts, metals and non-metals, carbon and its compounds, "
+    "life processes, control and coordination, how do organisms reproduce, heredity, light reflection and refraction, "
+    "human eye and colourful world, electricity, magnetic effects of electric current, our environment"
+)
+
+MODE_HINTS = (
+    "1, 2, 3, 4, one, two, three, four, first, second, third, fourth, "
+    "concept, quiz, revision, doubts, explanation, question, summary, revise, ask, doubt"
+)
+
+QUIZ_HINTS = "1, 2, 3, 4, one, two, three, four, first, second, third, fourth, A, B, C, D, option"
+
+UNIQUE_KEYWORDS = [
+    # Check 12 before 11 because 12 contains "electric"
+    ("12", ["magnetic", "magnet", "magnets"]),
+    ("1", ["chemical", "reaction", "reactions", "equation", "equations"]),
+    ("2", ["acid", "acids", "base", "bases", "salt", "salts"]),
+    ("3", ["metal", "metals", "non-metal", "non-metals", "nonmetal", "nonmetals"]),
+    ("4", ["carbon", "compound", "compounds"]),
+    ("5", ["life", "process", "processes"]),
+    ("6", ["control", "coordination"]),
+    ("7", ["organism", "organisms", "reproduce", "reproduction"]),
+    ("8", ["heredity"]),
+    ("9", ["light", "reflection", "refraction"]),
+    ("10", ["human", "eye", "colourful", "colorful"]),
+    ("11", ["electricity", "electric"]),
+    ("13", ["environment", "environmental"])
+]
 
 def _run_llm(messages, max_tokens=250):
     completion = groq_client.chat.completions.create(
@@ -209,7 +328,7 @@ def _run_llm(messages, max_tokens=250):
 def get_ai_response(call_sid, user_input):
     try:
         if call_sid not in sessions:
-            sessions[call_sid] = [{"role": "system", "content": SAVITRI_PROMPT}]
+            sessions[call_sid] = [{"role": "system", "content": CALLSAKHI_PROMPT}]
 
         user_input_norm = normalize(user_input)
 
@@ -234,7 +353,7 @@ def get_ai_response(call_sid, user_input):
             if chapter_name:
                 state.update({"chapter": chapter_name, "chapter_num": chapter_num, "stage": "mode_selection"})
                 ai_text = (f"Perfect! Chapter {chapter_num}: {chapter_name.title()} is now locked. "
-                           f"What do you want to do? {MODE_MENU}")
+                           f"{MODE_MENU}")
                 sessions[call_sid].append({"role": "user", "content": user_input})
                 sessions[call_sid].append({"role": "assistant", "content": ai_text})
                 print(f"--- [LOCKED] Chapter: {chapter_name} (#{chapter_num}) for {call_sid} ---")
@@ -247,32 +366,161 @@ def get_ai_response(call_sid, user_input):
 
         # ── STAGE 2: MODE SELECTION ──────────────────────────────────────
         def is_mode(inp, num, *keywords):
-            return inp == num or any(k in inp for k in keywords)
+            num_words = {
+                "1": ["one", "first"],
+                "2": ["two", "second"],
+                "3": ["three", "third"],
+                "4": ["four", "fourth"]
+            }
+            if inp == num:
+                return True
+            for w in num_words.get(num, []):
+                if w in inp:
+                    return True
+            return any(k in inp for k in keywords)
 
         if state["stage"] == "mode_selection":
+            chosen_mode_digit = None
             if is_mode(user_input_norm, "1", "concept", "explanation"):
-                state.update({"stage": "learning", "mode": "explain"})
+                chosen_mode_digit = "1"
             elif is_mode(user_input_norm, "2", "quiz", "question"):
+                chosen_mode_digit = "2"
+            elif is_mode(user_input_norm, "3", "revision", "summary", "revise"):
+                chosen_mode_digit = "3"
+            elif is_mode(user_input_norm, "4", "doubt", "ask"):
+                chosen_mode_digit = "4"
+            else:
+                # LLM Fallback for mode selection
+                try:
+                    prompt = (
+                        "Identify which study mode the user wants to select:\n"
+                        "1: Concept explanation / explanation / concept\n"
+                        "2: Quiz / questions\n"
+                        "3: Revision / summary / revise\n"
+                        "4: Doubts / ask doubts\n\n"
+                        f"The user said: '{user_input}'\n\n"
+                        "Output ONLY the mode number as a single integer (1, 2, 3, or 4). If not mentioned or unsure, output 'NONE'. Do not include any other text."
+                    )
+                    completion = groq_client.chat.completions.create(
+                        model="llama-3.1-8b-instant",
+                        messages=[{"role": "user", "content": prompt}],
+                        max_tokens=10
+                    )
+                    res = completion.choices[0].message.content.strip()
+                    print(f"--- [AI FALLBACK] Mode parsed via LLM: '{res}' for input: '{user_input}' ---")
+                    if res in ["1", "2", "3", "4"]:
+                        chosen_mode_digit = res
+                except Exception as e:
+                    print(f"--- [WARNING] LLM Mode parse fallback failed: {e} ---")
+
+            if chosen_mode_digit == "1":
+                state.update({"stage": "learning", "mode": "explain"})
+            elif chosen_mode_digit == "2":
                 state.update({"stage": "learning", "mode": "quiz",
                               "quiz_q_num": 0, "quiz_score": 0,
                               "quiz_awaiting_answer": False, "quiz_correct_answer": None})
-            elif is_mode(user_input_norm, "3", "revision", "summary", "revise"):
+            elif chosen_mode_digit == "3":
                 state.update({"stage": "learning", "mode": "revision"})
+            elif chosen_mode_digit == "4":
+                state.update({"stage": "learning", "mode": "doubts"})
+                ai_text = f"You have chosen Doubts mode. What doubt do you have about {chapter.title()}?"
+                sessions[call_sid].append({"role": "user", "content": user_input})
+                sessions[call_sid].append({"role": "assistant", "content": ai_text})
+                return ai_text
             else:
-                return f"Please choose: press 1 for Concept, 2 for Quiz, or 3 for Revision for {chapter.title()}."
+                return f"I didn't quite get that. Please choose by entering the number: press 1 for Concept, 2 for Quiz, 3 for Revision, or 4 for Doubts."
 
         # ── STAGE 3: LEARNING ────────────────────────────────────────────
         mode = state.get("mode", "explain")
 
-        # Allow mode switch ONLY when NOT waiting for a quiz answer
-        if state["stage"] == "learning" and not state.get("quiz_awaiting_answer"):
-            if is_mode(user_input_norm, "1", "concept", "explanation") and mode != "explain":
-                state.update({"mode": "explain"}); mode = "explain"
-            elif is_mode(user_input_norm, "2", "quiz", "question") and mode != "quiz":
-                state.update({"mode": "quiz", "quiz_q_num": 0, "quiz_score": 0,
-                              "quiz_awaiting_answer": False, "quiz_correct_answer": None}); mode = "quiz"
-            elif is_mode(user_input_norm, "3", "revision", "summary", "revise") and mode != "revision":
-                state.update({"mode": "revision"}); mode = "revision"
+        # Allow mode switch in learning stage (even during an active quiz)
+        if state["stage"] == "learning":
+            matched_mode = None
+            input_words = user_input_norm.split()
+            quiz_waiting = state.get("quiz_awaiting_answer", False)
+            
+            # 1. Check for explicit digit or digit word selection (only if NOT waiting for quiz answer)
+            if not quiz_waiting and len(input_words) <= 2:
+                num_words = {
+                    "1": ["1", "one", "first"],
+                    "2": ["2", "two", "second"],
+                    "3": ["3", "three", "third"],
+                    "4": ["4", "four", "fourth"]
+                }
+                for digit, keywords in num_words.items():
+                    if any(kw == user_input_norm or f"option {kw}" in user_input_norm or f"number {kw}" in user_input_norm for kw in keywords):
+                        if digit == "1" and mode != "explain":
+                            matched_mode = "explain"
+                        elif digit == "2" and mode != "quiz":
+                            matched_mode = "quiz"
+                        elif digit == "3" and mode != "revision":
+                            matched_mode = "revision"
+                        elif digit == "4" and mode != "doubts":
+                            matched_mode = "doubts"
+            
+            # 2. Check for explicit strict mode command
+            if not matched_mode and len(input_words) <= 2:
+                if user_input_norm in ["quiz", "quiz mode", "start quiz", "take quiz"]:
+                    matched_mode = "quiz"
+                elif user_input_norm in ["concept", "concept explanation", "concept mode", "explanation"]:
+                    matched_mode = "explain"
+                elif user_input_norm in ["revision", "revision mode", "summary", "revise"]:
+                    matched_mode = "revision"
+                elif user_input_norm in ["doubts", "doubts mode", "doubt", "ask doubt", "ask doubts"]:
+                    matched_mode = "doubts"
+
+            # 3. Fallback to LLM check to see if they explicitly want to switch (highly robust for sentences)
+            # We exclude single digits/options to prevent quiz answers from triggering LLM calls
+            is_single_option = len(input_words) == 1 and user_input_norm in ["1", "2", "3", "4", "a", "b", "c", "d", "one", "two", "three", "four", "option"]
+            if not matched_mode and not is_single_option:
+                try:
+                    prompt = (
+                        "The user is in a Class 10 Science tutoring session and might want to switch study modes.\n"
+                        "Here are the available modes:\n"
+                        "1: Concept explanation\n"
+                        "2: Quiz / take quiz\n"
+                        "3: Revision / summary\n"
+                        "4: Doubts / ask doubts\n\n"
+                        f"The user's current mode is: {mode}\n\n"
+                        f"The user said: '{user_input}'\n\n"
+                        "Analyze their input. Do they want to change/switch to a different mode?\n"
+                        "Rules:\n"
+                        "- If they are asking a science question or doubt (e.g., 'What is respiration?', 'Can you explain acids?', 'Ask a question about metals'), they are NOT switching modes. Output 'NONE'.\n"
+                        "- If they are answering a quiz question or talking about the topic, output 'NONE'.\n"
+                        "- Only output 1, 2, 3, or 4 if they are explicitly requesting to switch/change/start a different mode (e.g., 'let's do a quiz', 'switch to concept explanation', 'go back to doubts', 'I want to revise').\n\n"
+                        "Output ONLY '1', '2', '3', '4', or 'NONE' with no other text."
+                    )
+                    completion = groq_client.chat.completions.create(
+                        model="llama-3.1-8b-instant",
+                        messages=[{"role": "user", "content": prompt}],
+                        max_tokens=10
+                    )
+                    res = completion.choices[0].message.content.strip().upper()
+                    print(f"--- [AI SWITCH CHECK] Current Mode: {mode} | LLM parsed: '{res}' for input: '{user_input}' ---")
+                    if res == "1" and mode != "explain":
+                        matched_mode = "explain"
+                    elif res == "2" and mode != "quiz":
+                        matched_mode = "quiz"
+                    elif res == "3" and mode != "revision":
+                        matched_mode = "revision"
+                    elif res == "4" and mode != "doubts":
+                        matched_mode = "doubts"
+                except Exception as e:
+                    print(f"--- [WARNING] LLM Learning Mode switch fallback failed: {e} ---")
+
+            if matched_mode:
+                if matched_mode == "explain":
+                    state.update({"mode": "explain", "quiz_awaiting_answer": False}); mode = "explain"
+                elif matched_mode == "quiz":
+                    state.update({"mode": "quiz", "quiz_q_num": 0, "quiz_score": 0,
+                                  "quiz_awaiting_answer": False, "quiz_correct_answer": None}); mode = "quiz"
+                elif matched_mode == "revision":
+                    state.update({"mode": "revision", "quiz_awaiting_answer": False}); mode = "revision"
+                elif matched_mode == "doubts":
+                    state.update({"mode": "doubts", "quiz_awaiting_answer": False}); mode = "doubts"
+                    ai_text = f"You have chosen Doubts mode. What doubt do you have about {chapter.title()}?"
+                    sessions[call_sid].append({"role": "assistant", "content": ai_text})
+                    return ai_text
 
         # ── QUIZ: ANSWER CHECKING ────────────────────────────────────────
         if mode == "quiz" and state.get("quiz_awaiting_answer"):
@@ -336,11 +584,29 @@ def get_ai_response(call_sid, user_input):
             sessions[call_sid].append({"role": "assistant", "content": ai_text})
             return ai_text
 
+        # ── DOUBTS ───────────────────────────────────────────────────────
+        if mode == "doubts":
+            context = get_relevant_context(user_input, chapter=chapter)
+            start = time.time()
+            if context:
+                prompt = (f"LOCKED CHAPTER: {chapter}. Mode: DOUBTS.\n"
+                          f"STUDENT'S DOUBT: {user_input}\n"
+                          f"USE ONLY this textbook context:\n---\n{context}\n---\n"
+                          f"Answer the student's doubt warmly, friendly, clearly, and directly using ONLY the provided context. Do not use any outside knowledge.\n"
+                          f"After answering, ask the student if they have any other doubts, and end your response with exactly this text: '{MODE_MENU}'")
+                ai_text = _run_llm(sessions[call_sid] + [{"role": "user", "content": prompt}])
+            else:
+                ai_text = f"I could not find that in our textbook. Please try again. {MODE_MENU}"
+            print(f"--- [DEBUG] LLM took {time.time()-start:.2f}s | [AI] {ai_text} ---")
+            sessions[call_sid].append({"role": "user", "content": user_input})
+            sessions[call_sid].append({"role": "assistant", "content": ai_text})
+            return ai_text
+
         # ── QUIZ: GENERATE NEW QUESTION ───────────────────────────────────
         if mode == "quiz":
             return _generate_quiz_question(call_sid, chapter, chapter_num, state, is_first=(state["quiz_q_num"] == 0))
 
-        return f"Please press 1 for Concept, 2 for Quiz, or 3 for Revision."
+        return f"I didn't quite get that. Please choose by entering the number: press 1 for Concept, 2 for Quiz, 3 for Revision, or 4 for Doubts."
 
     except Exception as e:
         print(f"--- [ERROR] Groq failed for {call_sid}: {e} ---")
@@ -479,19 +745,20 @@ async def voice_callback(CallSid: str = Form(None), request: Request = None):
     
     # Initialize session if not exists
     if CallSid not in sessions:
-        sessions[CallSid] = [{"role": "system", "content": SAVITRI_PROMPT}]
+        sessions[CallSid] = [{"role": "system", "content": CALLSAKHI_PROMPT}]
     
     response = VoiceResponse()
-    greeting = "Namaste! I am Savitri, your teacher. Which Science chapter do you want to study today?"
+    greeting = "Namaste! I am CallSakhi, your study friend. Which Science chapter do you want to study today?"
     
     gather = response.gather(
         input="speech dtmf", 
         action=f"{BASE_URL}/handle-response", 
-        timeout=3,
+        timeout=8,
         numDigits=2, # Support up to chapter 13
-        speechTimeout="1",
+        speechTimeout="2",
         speechModel="phone_call",
-        language=LANGUAGE_CODE
+        language=LANGUAGE_CODE,
+        hints=CHAPTER_HINTS
     )
     gather.say(greeting, voice=VOICE_NAME, language=LANGUAGE_CODE)
     
@@ -515,7 +782,7 @@ async def handle_response(CallSid: str = Form(None), SpeechResult: str = Form(No
     
     # Intercept "bye" early
     if user_input and "bye" in user_input.lower():
-        response.say("Namaste and goodbye! Thank you for studying with Savitri.", voice=VOICE_NAME, language=LANGUAGE_CODE)
+        response.say("Namaste and goodbye! Thank you for studying with CallSakhi.", voice=VOICE_NAME, language=LANGUAGE_CODE)
         response.hangup()
         print(f"--- [HANGUP] User said bye. Ending call for {CallSid} ---")
         return Response(content=str(response), media_type="application/xml")
@@ -529,17 +796,34 @@ async def handle_response(CallSid: str = Form(None), SpeechResult: str = Form(No
             if quiz_waiting:
                 repeat_msg = "I did not hear you. Please press 1, 2, 3, or 4 to answer."
             else:
-                repeat_msg = "I did not hear you. Please press 1 for Concept, 2 for Quiz, or 3 for Revision."
+                repeat_msg = f"I did not hear you. {MODE_MENU}"
         else:
             repeat_msg = None
 
         if repeat_msg:
-            gather = response.gather(
-                input="speech dtmf",
-                action=f"{BASE_URL}/handle-response",
-                timeout=8, numDigits=1,
-                speechTimeout="2", speechModel="phone_call", language=LANGUAGE_CODE
-            )
+            # Determine retry gather params
+            state = session_state.get(CallSid, {})
+            mode = state.get("mode")
+            num_digits = 1
+            gather_hints = None
+            if current_stage == "mode_selection" or (current_stage == "learning" and mode in ["explain", "revision"]):
+                gather_hints = MODE_HINTS
+            elif current_stage == "learning" and mode == "quiz" and quiz_waiting:
+                gather_hints = QUIZ_HINTS
+
+            gather_kwargs = {
+                "input": "speech dtmf",
+                "action": f"{BASE_URL}/handle-response",
+                "timeout": 8,
+                "numDigits": num_digits,
+                "speechTimeout": "2",
+                "speechModel": "phone_call",
+                "language": LANGUAGE_CODE
+            }
+            if gather_hints:
+                gather_kwargs["hints"] = gather_hints
+
+            gather = response.gather(**gather_kwargs)
             gather.say(repeat_msg, voice=VOICE_NAME, language=LANGUAGE_CODE)
             response.redirect(f"{BASE_URL}/handle-response")
         else:
@@ -557,15 +841,42 @@ async def handle_response(CallSid: str = Form(None), SpeechResult: str = Form(No
         print(f"--- [HANGUP] Ending call for {CallSid} ---")
         return Response(content=str(response), media_type="application/xml")
 
-    gather = response.gather(
-        input="speech dtmf",
-        action=f"{BASE_URL}/handle-response",
-        timeout=8,        # longer wait after AI speaks
-        numDigits=1,      # captures 1-4 (all single digits)
-        speechTimeout="2",
-        speechModel="phone_call",
-        language=LANGUAGE_CODE
-    )
+    # Determine gather parameters for the next input based on current stage/mode
+    state = session_state.get(CallSid, {})
+    current_stage = state.get("stage", "chapter_selection")
+    mode = state.get("mode")
+    quiz_waiting = state.get("quiz_awaiting_answer", False)
+
+    num_digits = 1
+    gather_hints = None
+
+    if current_stage == "chapter_selection":
+        num_digits = 2
+        gather_hints = CHAPTER_HINTS
+    elif current_stage == "mode_selection":
+        num_digits = 1
+        gather_hints = MODE_HINTS
+    elif current_stage == "learning":
+        if mode == "quiz" and quiz_waiting:
+            num_digits = 1
+            gather_hints = QUIZ_HINTS
+        elif mode in ["explain", "revision"]:
+            num_digits = 1
+            gather_hints = MODE_HINTS
+
+    gather_kwargs = {
+        "input": "speech dtmf",
+        "action": f"{BASE_URL}/handle-response",
+        "timeout": 8,
+        "numDigits": num_digits,
+        "speechTimeout": "2",
+        "speechModel": "phone_call",
+        "language": LANGUAGE_CODE
+    }
+    if gather_hints:
+        gather_kwargs["hints"] = gather_hints
+
+    gather = response.gather(**gather_kwargs)
     gather.say(ai_text, voice=VOICE_NAME, language=LANGUAGE_CODE)
     response.redirect(f"{BASE_URL}/handle-response")
     return Response(content=str(response), media_type="application/xml")
