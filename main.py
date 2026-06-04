@@ -2,7 +2,7 @@ import os
 import re
 import time
 from datetime import datetime, timezone
-from services.db_service import save_message
+from services.db_service import save_message, get_conversation_history
 from groq import Groq
 from fastapi import FastAPI, Form, Response, BackgroundTasks, Request
 from twilio.rest import Client
@@ -694,15 +694,61 @@ async def call_status(background_tasks: BackgroundTasks, CallSid: str = Form(Non
             summary_text = f"CallSakhi Summary\n\nChapter: {chapter.title() if chapter else 'None'}\nScore: {score}/3"
             
             if chapter and chapter != "None":
-                context = get_relevant_context(f"main concepts of {chapter}", chapter=chapter)
-                prompt = (f"LOCKED CHAPTER: {chapter}.\n"
-                          f"USE ONLY this textbook context:\n---\n{context}\n---\n"
-                          f"Provide a brief 2-sentence summary of the main concepts of this chapter for a 10th-grade student. Do not include any conversational filler.")
+                # 1. Fetch complete conversation history from Supabase
+                db_history = get_conversation_history(CallSid)
+                
+                conversation_turns = []
+                if db_history:
+                    print(f"--- [SMS] Found {len(db_history)} messages in Supabase for {CallSid} ---")
+                    for msg in db_history:
+                        speaker = str(msg.get('speaker', '')).capitalize()  # Student or Agent
+                        text = str(msg.get('message', '')).strip()
+                        
+                        # Clean and filter out empty inputs, None, silence, or noise placeholders to prevent hallucinations
+                        if not text or text.lower() in ["none", "null", "undefined", "silence", "[silence]", "[noise]", "some text missing"]:
+                            continue
+                        
+                        conversation_turns.append(f"{speaker}: {text}")
+                
+                # 2. Fallback to in-memory session history if Supabase is empty
+                if not conversation_turns:
+                    history = sessions.get(CallSid, [])
+                    for msg in history:
+                        if msg.get('role') == 'system':
+                            continue
+                        text = str(msg.get('content', '')).strip()
+                        if not text or text.lower() in ["none", "null", "undefined", "silence", "[silence]", "[noise]", "some text missing"]:
+                            continue
+                        role = "Agent" if msg.get('role') == 'assistant' else "Student"
+                        conversation_turns.append(f"{role}: {text}")
+                
+                if len(conversation_turns) >= 2:
+                    conversation_text = "\n".join(conversation_turns)
+                    print(f"--- [SMS] Summarizing call conversation ({len(conversation_turns)} turns) ---")
+                    prompt = (
+                        f"You are a helpful summarization assistant.\n"
+                        f"Below is a transcript of a tutoring call about the chapter '{chapter}' between a student and an AI tutor named CallSakhi.\n"
+                        f"Summarize the specific science concepts that CallSakhi actually explained or discussed with the student in this call in exactly 2 simple sentences. "
+                        f"If no concepts were explained (for example, the student only took a quiz or the call ended early), summarize the main activity of the call instead.\n"
+                        f"Keep it encouraging, write in the 2nd person (e.g., 'In this call, we learned about...'), and do not mention any concepts not present in the transcript.\n"
+                        f"IMPORTANT: Do not use any markdown formatting, asterisks (*), or double asterisks (**). Output ONLY clean, plain text.\n\n"
+                        f"Transcript:\n{conversation_text}"
+                    )
+                else:
+                    print(f"--- [SMS WARNING] No valid history turns found, falling back to static database context summary ---")
+                    context = get_relevant_context(f"main concepts of {chapter}", chapter=chapter)
+                    prompt = (f"LOCKED CHAPTER: {chapter}.\n"
+                              f"USE ONLY this textbook context:\n---\n{context}\n---\n"
+                              f"Provide a brief 2-sentence summary of the main concepts of this chapter for a 10th-grade student. Do not include any conversational filler.\n"
+                              f"IMPORTANT: Do not use any markdown formatting, asterisks (*), or double asterisks (**). Output ONLY clean, plain text.")
+                
                 try:
                     concept_summary = _run_llm([{"role": "user", "content": prompt}], max_tokens=150)
-                    summary_text += f"\n\nConcepts Discussed:\n{concept_summary.strip()}"
+                    concept_summary = concept_summary.replace("*", "").strip()
+                    summary_text += f"\n\nConcepts Discussed:\n{concept_summary}"
                 except Exception as e:
                     print(f"--- [ERROR] Failed to generate concept summary for SMS: {e} ---")
+            
             
             # Use 'To' phone number as it's the user's phone number
             if To:
@@ -755,9 +801,9 @@ async def voice_callback(CallSid: str = Form(None), request: Request = None):
     gather = response.gather(
         input="speech dtmf", 
         action=f"{BASE_URL}/handle-response", 
-        timeout=8,
+        timeout=15,
         numDigits=2, # Support up to chapter 13
-        speechTimeout="2",
+        speechTimeout="auto",
         speechModel="phone_call",
         language=LANGUAGE_CODE,
         hints=CHAPTER_HINTS
@@ -816,9 +862,9 @@ async def handle_response(CallSid: str = Form(None), SpeechResult: str = Form(No
             gather_kwargs = {
                 "input": "speech dtmf",
                 "action": f"{BASE_URL}/handle-response",
-                "timeout": 8,
+                "timeout": 15,
                 "numDigits": num_digits,
-                "speechTimeout": "2",
+                "speechTimeout": "auto",
                 "speechModel": "phone_call",
                 "language": LANGUAGE_CODE
             }
@@ -869,9 +915,9 @@ async def handle_response(CallSid: str = Form(None), SpeechResult: str = Form(No
     gather_kwargs = {
         "input": "speech dtmf",
         "action": f"{BASE_URL}/handle-response",
-        "timeout": 8,
+        "timeout": 15,
         "numDigits": num_digits,
-        "speechTimeout": "2",
+        "speechTimeout": "auto",
         "speechModel": "phone_call",
         "language": LANGUAGE_CODE
     }
