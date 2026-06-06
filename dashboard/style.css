@@ -1,103 +1,375 @@
-/* Premium Modern AI Analytics Theme for Streamlit */
+/* Premium Futuristic AI Mission Control Theme */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
 
-/* Background & Global Text */
+/* Main Canvas & Global Font */
+body, html {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+[data-testid="stAppViewContainer"] {
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+}
+
 .stApp {
-    background-color: #111827; /* Lighter dark navy instead of pure black */
-    color: #F9FAFB;
-    font-family: 'Inter', 'Segoe UI', sans-serif;
-}
-
-/* Headings & Typography */
-h1, h2, h3, h4 {
+    background-size: 104% auto !important;
+    background-position: left top !important;
+    background-repeat: no-repeat !important;
+    background-attachment: scroll !important;
+    background-color: #040914 !important;
     color: #F9FAFB !important;
-    font-weight: 600 !important;
+    font-family: 'Outfit', 'Inter', sans-serif !important;
 }
 
-/* Base styling for elements */
-p, span, div {
-    color: #CBD5E1;
+/* Hide Streamlit default components */
+header[data-testid="stHeader"] {
+    display: none !important;
+}
+div[data-testid="stDecoration"] {
+    display: none !important;
+}
+footer {
+    display: none !important;
+}
+.stDeployButton {
+    display: none !important;
+}
+[data-testid="stToolbar"] {
+    display: none !important;
+}
+div[data-testid="stMetric"] {
+    display: none !important;
 }
 
-/* Custom HTML KPI Cards */
-.kpi-card {
-    background: #1A2238; /* Layered dark shade for depth */
-    border-radius: 12px;
-    padding: 24px;
-    margin-bottom: 20px;
-    position: relative;
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+/* Wide Page Padding adjustments */
+.block-container {
+    padding-top: 1.5rem !important;
+    padding-bottom: 2rem !important;
+    padding-left: 2rem !important;
+    padding-right: 2rem !important;
 }
 
-.kpi-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.3);
+/* Branding Content Overlays */
+.brand-container-inline {
+    margin-top: 10px !important;
+    margin-left: 10px !important;
 }
 
-.kpi-cyan { border: 2px solid rgba(34, 211, 238, 0.4); box-shadow: 0 0 15px rgba(34, 211, 238, 0.1) inset; }
-.kpi-purple { border: 2px solid rgba(139, 92, 246, 0.4); box-shadow: 0 0 15px rgba(139, 92, 246, 0.1) inset; }
-.kpi-orange { border: 2px solid rgba(245, 158, 11, 0.4); box-shadow: 0 0 15px rgba(245, 158, 11, 0.1) inset; }
-.kpi-green { border: 2px solid rgba(16, 185, 129, 0.4); box-shadow: 0 0 15px rgba(16, 185, 129, 0.1) inset; }
-
-.kpi-title {
-    font-size: 1.25rem;
+.brand-logo-icon {
+    font-size: 1.1rem;
     font-weight: 600;
+    color: #22d3ee;
     margin-bottom: 8px;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.45));
+}
+
+.brand-title {
+    font-size: 2.8rem !important;
+    font-weight: 800 !important;
+    color: #22d3ee !important;
+    text-transform: uppercase !important;
+    letter-spacing: 2px !important;
+    line-height: 1.1 !important;
+    text-shadow: 0 0 20px rgba(34, 211, 238, 0.3) !important;
+    margin: 0 !important;
+}
+
+.brand-subtitle {
+    font-size: 1.9rem !important;
+    font-weight: 700 !important;
+    color: #ffffff !important;
+    text-transform: uppercase !important;
+    letter-spacing: 1px !important;
+    margin-top: 2px !important;
+    margin-bottom: 8px !important;
+}
+
+.brand-desc {
+    font-size: 0.95rem !important;
+    color: #94a3b8 !important;
+    line-height: 1.5 !important;
+    max-width: 360px !important;
+}
+
+/* Floating KPI Glassmorphic Cards */
+.kpi-card {
+    background: linear-gradient(135deg, rgba(8, 20, 36, 0.55) 0%, rgba(4, 10, 20, 0.8) 100%) !important; /* Premium dark navy glass backdrop */
+    backdrop-filter: blur(24px) !important;
+    -webkit-backdrop-filter: blur(24px) !important;
+    border-radius: 24px !important; /* Rounded corners 20-24px */
+    padding: 28px 16px !important;
+    text-align: center !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    
+    /* Subtle inner lighting & strong depth shadow */
+    box-shadow: 
+        0 15px 35px rgba(0, 0, 0, 0.65), 
+        inset 0 1px 0 rgba(255, 255, 255, 0.2), 
+        inset 0 0 15px rgba(255, 255, 255, 0.05) !important;
+    
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: space-between !important; /* Distribute items inside */
+    height: 235px !important; /* Taller height to fill the vertical gap beautifully */
+    box-sizing: border-box !important;
+    margin-bottom: 15px !important;
+}
+
+.kpi-card:hover {
+    transform: translateY(-6px) !important;
+}
+
+/* Glassmorphism Border & Glow effects matching the colors of icons */
+.kpi-cyan {
+    border: 1.5px solid rgba(6, 182, 212, 0.5) !important; /* Neon Cyan Border */
+    box-shadow: 
+        0 0 25px rgba(6, 182, 212, 0.35), 
+        inset 0 0 15px rgba(6, 182, 212, 0.12), 
+        0 15px 35px rgba(0, 0, 0, 0.65), 
+        inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+.kpi-cyan:hover {
+    border-color: rgba(6, 182, 212, 0.9) !important;
+    box-shadow: 
+        0 0 35px rgba(6, 182, 212, 0.6), 
+        inset 0 0 25px rgba(6, 182, 212, 0.25), 
+        0 20px 45px rgba(0, 0, 0, 0.75), 
+        inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+.kpi-cyan .kpi-title {
+    color: #22d3ee !important; /* Bright Cyan Title matching accent */
+    text-shadow: 0 0 10px rgba(34, 211, 238, 0.4) !important;
+}
+.kpi-cyan .kpi-icon {
+    filter: drop-shadow(0 0 12px rgba(6, 182, 212, 0.75)) !important; /* Floating neon icon glow */
+}
+
+.kpi-amber {
+    border: 1.5px solid rgba(245, 158, 11, 0.5) !important; /* Neon Amber Border */
+    box-shadow: 
+        0 0 25px rgba(245, 158, 11, 0.35), 
+        inset 0 0 15px rgba(245, 158, 11, 0.12), 
+        0 15px 35px rgba(0, 0, 0, 0.65), 
+        inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+.kpi-amber:hover {
+    border-color: rgba(245, 158, 11, 0.9) !important;
+    box-shadow: 
+        0 0 35px rgba(245, 158, 11, 0.6), 
+        inset 0 0 25px rgba(245, 158, 11, 0.25), 
+        0 20px 45px rgba(0, 0, 0, 0.75), 
+        inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+.kpi-amber .kpi-title {
+    color: #f59e0b !important; /* Bright Amber Title matching accent */
+    text-shadow: 0 0 10px rgba(245, 158, 11, 0.4) !important;
+}
+.kpi-amber .kpi-icon {
+    filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.75)) !important;
+}
+
+.kpi-purple {
+    border: 1.5px solid rgba(168, 85, 247, 0.5) !important; /* Neon Purple Border */
+    box-shadow: 
+        0 0 25px rgba(168, 85, 247, 0.35), 
+        inset 0 0 15px rgba(168, 85, 247, 0.12), 
+        0 15px 35px rgba(0, 0, 0, 0.65), 
+        inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+.kpi-purple:hover {
+    border-color: rgba(168, 85, 247, 0.9) !important;
+    box-shadow: 
+        0 0 35px rgba(168, 85, 247, 0.6), 
+        inset 0 0 25px rgba(168, 85, 247, 0.25), 
+        0 20px 45px rgba(0, 0, 0, 0.75), 
+        inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+.kpi-purple .kpi-title {
+    color: #c084fc !important; /* Bright Purple Title matching accent */
+    text-shadow: 0 0 10px rgba(192, 132, 252, 0.4) !important;
+}
+.kpi-purple .kpi-icon {
+    filter: drop-shadow(0 0 12px rgba(168, 85, 247, 0.75)) !important;
+}
+
+.kpi-teal {
+    border: 1.5px solid rgba(20, 184, 166, 0.5) !important; /* Neon Teal Border */
+    box-shadow: 
+        0 0 25px rgba(20, 184, 166, 0.35), 
+        inset 0 0 15px rgba(20, 184, 166, 0.12), 
+        0 15px 35px rgba(0, 0, 0, 0.65), 
+        inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+.kpi-teal:hover {
+    border-color: rgba(20, 184, 166, 0.9) !important;
+    box-shadow: 
+        0 0 35px rgba(20, 184, 166, 0.6), 
+        inset 0 0 25px rgba(20, 184, 166, 0.25), 
+        0 20px 45px rgba(0, 0, 0, 0.75), 
+        inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+.kpi-teal .kpi-title {
+    color: #2dd4bf !important; /* Bright Teal Title matching accent */
+    text-shadow: 0 0 10px rgba(45, 212, 191, 0.4) !important;
+}
+.kpi-teal .kpi-icon {
+    filter: drop-shadow(0 0 12px rgba(20, 184, 166, 0.75)) !important;
+}
+
+.kpi-icon {
+    margin-bottom: 8px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.kpi-title {
+    font-size: 1.05rem !important;
+    font-weight: 600 !important;
+    margin-bottom: 6px !important;
+    letter-spacing: 0.5px !important;
+    text-transform: capitalize !important;
 }
 
 .kpi-value {
-    font-size: 2.5rem;
-    font-weight: 700;
-    color: #F9FAFB !important;
+    font-size: 3rem !important; /* Much larger value */
+    font-weight: 800 !important; /* Bold */
+    color: #ffffff !important; /* High contrast white */
+    text-shadow: 0 0 15px rgba(255, 255, 255, 0.35) !important; /* Slight white value glow */
+    margin: 0 !important;
+    line-height: 1.05 !important;
+    text-align: center !important; /* Center aligned */
 }
 
-/* Colors for title icons/text */
-.kpi-cyan .kpi-title { color: #22D3EE !important; }
-.kpi-purple .kpi-title { color: #8B5CF6 !important; }
-.kpi-orange .kpi-title { color: #F59E0B !important; }
-.kpi-green .kpi-title { color: #10B981 !important; }
-
-/* Hide Streamlit default metric containers if any are left */
-div[data-testid="stMetric"] {
-    display: none;
+/* --- Bottom Panel Sections --- */
+.dashboard-panel, .stPlotlyChart, div[data-testid="stPlotlyChart"] {
+    background: rgba(8, 16, 32, 0.5) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+    border-radius: 16px !important;
+    padding: 24px !important;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.4) !important;
+    box-sizing: border-box !important;
+    margin-bottom: 15px !important;
+    height: 440px !important; /* Fixed height to match both panels */
+    display: flex !important;
+    flex-direction: column !important;
 }
 
-/* Container styling for tables and charts */
-div[data-testid="stDataFrame"], .plotly-graph-div {
-    background: #1A2238;
-    border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    padding: 10px;
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+.panel-cyan {
+    border: 1px solid rgba(34, 211, 238, 0.15) !important;
+    box-shadow: 0 0 20px rgba(34, 211, 238, 0.04), 0 12px 35px rgba(0, 0, 0, 0.4) !important;
 }
 
-/* Modern DataFrame Styling */
+/* Style the Plotly panel's outline natively to match panel-purple */
+.stPlotlyChart, div[data-testid="stPlotlyChart"] {
+    border: 1px solid rgba(168, 85, 247, 0.15) !important;
+    box-shadow: 0 0 20px rgba(168, 85, 247, 0.04), 0 12px 35px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Sleek Monospace Hashes & Table Formatting */
 .dataframe {
-    background: #1A2238 !important;
-    color: #F9FAFB !important;
-    border-radius: 12px;
-    border: none !important;
+    background: transparent !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-family: 'Outfit', sans-serif !important;
 }
 
 .dataframe th {
-    background: #202B45 !important;
-    color: #22D3EE !important; /* Cyan accent for table headers */
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 10 !important;
+    background: #091325 !important; /* Solid background matching panel */
+    color: #22d3ee !important;
     font-weight: 600;
-    border-bottom: 2px solid #334155 !important;
     text-transform: uppercase;
-    font-size: 0.9rem;
-    padding: 12px 16px !important;
+    font-size: 0.85rem;
+    letter-spacing: 1px;
+    padding: 12px 14px !important;
+    border-bottom: 2px solid rgba(34, 211, 238, 0.25) !important;
+    text-align: left;
 }
 
 .dataframe td {
-    border-bottom: 1px solid #334155 !important;
-    padding: 12px 16px !important;
-    color: #CBD5E1 !important;
+    padding: 11px 14px !important;
+    color: #cbd5e1 !important;
+    font-size: 0.86rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+    font-family: 'Courier New', Courier, monospace !important; /* Session ID code styling */
+}
+
+/* Regular columns inherit main font */
+.dataframe td:nth-child(2),
+.dataframe td:nth-child(3),
+.dataframe td:nth-child(4),
+.dataframe td:nth-child(5) {
+    font-family: 'Outfit', sans-serif !important;
 }
 
 .dataframe tr:hover {
-    background-color: #202B45 !important;
+    background: rgba(34, 211, 238, 0.02) !important;
+}
+
+.dataframe tr:last-child td {
+    border-bottom: none !important;
+}
+
+/* Styled Streamlit Button for Refresh Telemetry */
+.stButton > button {
+    background: rgba(34, 211, 238, 0.04) !important;
+    color: #22d3ee !important;
+    border: 1px solid rgba(34, 211, 238, 0.35) !important;
+    border-radius: 8px !important;
+    padding: 6px 14px !important;
+    font-family: 'Outfit', sans-serif !important;
+    font-weight: 500 !important;
+    font-size: 0.85rem !important;
+    transition: all 0.25s ease !important;
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.03) !important;
+    margin-top: 10px !important;
+}
+
+.stButton > button:hover {
+    background: rgba(34, 211, 238, 0.12) !important;
+    color: #ffffff !important;
+    border-color: rgba(34, 211, 238, 0.7) !important;
+    box-shadow: 0 0 15px rgba(34, 211, 238, 0.25) !important;
+}
+
+.stButton > button:active {
+    transform: translateY(1px) !important;
+}
+
+/* Vertical Spacer to separate Hero artwork from bottom panels */
+.section-spacer {
+    height: 350px !important;
+}
+
+/* Table Scrollable Container styling */
+.table-container {
+    flex-grow: 1 !important;
+    overflow-y: auto !important;
+    width: 100% !important;
+    padding-right: 4px !important;
+}
+
+/* Custom Webkit Scrollbar for the table container */
+.table-container::-webkit-scrollbar {
+    width: 6px !important;
+}
+.table-container::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.01) !important;
+    border-radius: 4px !important;
+}
+.table-container::-webkit-scrollbar-thumb {
+    background: rgba(34, 211, 238, 0.25) !important;
+    border-radius: 4px !important;
+}
+.table-container::-webkit-scrollbar-thumb:hover {
+    background: rgba(34, 211, 238, 0.5) !important;
 }
