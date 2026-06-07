@@ -11,10 +11,9 @@ def render_kpis(data):
     total_calls = data.get("total_calls", 0)
     students = data.get("students_helped", 0)
     hours = data.get("total_hours", 0)
-    accuracy = data.get("avg_accuracy", 0)
 
     # We use Streamlit columns to layout our custom HTML cards
-    col1, col2, col3, col4 = st.columns(4)
+    col1, col2, col3 = st.columns(3)
     
     with col1:
         st.markdown(f'''
@@ -74,27 +73,6 @@ def render_kpis(data):
             </div>
             <div class="kpi-title">Learning Hours</div>
             <div class="kpi-value">{hours}h</div>
-        </div>
-        ''', unsafe_allow_html=True)
-        
-    with col4:
-        st.markdown(f'''
-        <div class="kpi-card kpi-teal">
-            <div class="kpi-icon">
-                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="url(#tealGreenGrad)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                    <defs>
-                        <linearGradient id="tealGreenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stop-color="#2dd4bf" />
-                            <stop offset="100%" stop-color="#0d9488" />
-                        </linearGradient>
-                    </defs>
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <circle cx="12" cy="12" r="6"></circle>
-                    <circle cx="12" cy="12" r="2"></circle>
-                </svg>
-            </div>
-            <div class="kpi-title">Avg Accuracy</div>
-            <div class="kpi-value">{accuracy}%</div>
         </div>
         ''', unsafe_allow_html=True)
 
@@ -202,21 +180,32 @@ def render_live_monitor(data):
         return
         
     # Format the dataframe for display
-    df['accuracy_percentage'] = df['accuracy_percentage'].apply(lambda x: f"{x}%")
     df['duration_seconds'] = df['duration_seconds'].apply(lambda x: f"{x}s")
     
-    # Hide the raw timestamp or format it
     if 'timestamp' in df.columns:
-        df['timestamp'] = pd.to_datetime(df['timestamp']).dt.strftime('%H:%M:%S')
+        dt = pd.to_datetime(df['timestamp'])
+        try:
+            dt = dt.dt.tz_convert('Asia/Kolkata')
+        except TypeError:
+            # If naive (no timezone info), assume UTC and convert to Asia/Kolkata
+            dt = dt.dt.tz_localize('UTC').dt.tz_convert('Asia/Kolkata')
+        df['Date'] = dt.dt.strftime('%Y-%m-%d')
+        df['Time'] = dt.dt.strftime('%H:%M:%S')
+    else:
+        df['Date'] = ""
+        df['Time'] = ""
     
     # Rename columns for presentation
     df = df.rename(columns={
         "call_sid": "Session ID",
         "chapter": "Active Chapter",
-        "duration_seconds": "Duration",
-        "accuracy_percentage": "Accuracy",
-        "timestamp": "Time"
+        "duration_seconds": "Duration"
     })
+    
+    # Reorder and keep specific columns
+    cols_to_keep = ["Session ID", "Date", "Active Chapter", "Duration", "Time"]
+    cols_to_keep = [col for col in cols_to_keep if col in df.columns]
+    df = df[cols_to_keep]
     
     # Render as custom HTML to apply our exact CSS styling
     html_table = df.to_html(classes='dataframe', index=False, border=0)
@@ -232,3 +221,65 @@ def render_live_monitor(data):
     </div>
     '''
     st.markdown(full_html, unsafe_allow_html=True)
+
+def render_popularity_chart(data):
+    """Render a horizontal bar chart for popular chapters by call volume."""
+    if not data or "error" in data:
+        st.info("No chapter data available.")
+        return
+        
+    df = pd.DataFrame(data)
+    if df.empty:
+        return
+        
+    # Sort and take top 5 for neatness in small column space
+    df = df.sort_values(by='calls', ascending=True).tail(5)
+    df['_id'] = df['_id'].apply(lambda x: str(x).title())
+    
+    # Use color mapping to create a beautiful gradient
+    fig = px.bar(
+        df,
+        x='calls',
+        y='_id',
+        orientation='h',
+        text='calls',
+        color='calls',
+        color_continuous_scale=[(0, '#7c3aed'), (1, '#22d3ee')]  # Purple to Cyan glow
+    )
+    
+    fig.update_traces(
+        texttemplate='%{text}', 
+        textposition='outside',
+        marker_line_width=0,
+        textfont=dict(color='#F9FAFB', size=11, family="Outfit"),
+        cliponaxis=False
+    )
+    
+    fig.update_layout(
+        title=dict(
+            text="📚 Top Chapters by Call Volume",
+            font=dict(color="#22d3ee", size=15, family="Outfit"),
+            x=0.01,
+            y=0.98
+        ),
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        font_color="#CBD5E1",
+        font_family="Outfit",
+        coloraxis_showscale=False,
+        margin=dict(l=145, r=40, t=40, b=10),
+        xaxis=dict(
+            title="",
+            showticklabels=False,
+            gridcolor='rgba(255, 255, 255, 0.0)',
+            zerolinecolor='rgba(255, 255, 255, 0.0)'
+        ),
+        yaxis=dict(
+            title="",
+            gridcolor='rgba(255, 255, 255, 0.0)',
+            tickfont=dict(size=11, color="#F9FAFB")
+        ),
+        height=340
+    )
+    
+    st.plotly_chart(fig, use_container_width=True)

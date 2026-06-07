@@ -64,6 +64,6 @@ async def get_live_monitor():
     recent_calls = list(collection.find(
         {},
         {"_id": 0, "call_sid": 1, "chapter": 1, "duration_seconds": 1, "accuracy_percentage": 1, "timestamp": 1}
-    ).sort("timestamp", -1).limit(10))
+    ).sort("timestamp", -1))
     
     return recent_calls

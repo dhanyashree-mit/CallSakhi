@@ -691,7 +691,7 @@ async def call_status(background_tasks: BackgroundTasks, CallSid: str = Form(Non
             state = session_state[CallSid]
             chapter = state.get("chapter", "None")
             score = state.get("quiz_score", 0)
-            summary_text = f"CallSakhi Summary\n\nChapter: {chapter.title() if chapter else 'None'}\nScore: {score}/3"
+            summary_text = f"CallSakhi: {chapter.title() if chapter else 'None'} | Score: {score}/3"
             
             if chapter and chapter != "None":
                 # 1. Fetch complete conversation history from Supabase
@@ -728,10 +728,7 @@ async def call_status(background_tasks: BackgroundTasks, CallSid: str = Form(Non
                     prompt = (
                         f"You are a helpful summarization assistant.\n"
                         f"Below is a transcript of a tutoring call about the chapter '{chapter}' between a student and an AI tutor named CallSakhi.\n"
-                        f"Summarize the specific science concepts that CallSakhi actually explained or discussed with the student in this call in exactly 2 simple sentences. "
-                        f"If no concepts were explained (for example, the student only took a quiz or the call ended early), summarize the main activity of the call instead.\n"
-                        f"Keep it encouraging, write in the 2nd person (e.g., 'In this call, we learned about...'), and do not mention any concepts not present in the transcript.\n"
-                        f"IMPORTANT: Do not use any markdown formatting, asterisks (*), or double asterisks (**). Output ONLY clean, plain text.\n\n"
+                        f"Summarize the science concepts that CallSakhi explained in a single sentence of under 80 characters. Start directly with 'We discussed...' and do not use any asterisks, markdown, or filler.\n\n"
                         f"Transcript:\n{conversation_text}"
                     )
                 else:
@@ -739,13 +736,12 @@ async def call_status(background_tasks: BackgroundTasks, CallSid: str = Form(Non
                     context = get_relevant_context(f"main concepts of {chapter}", chapter=chapter)
                     prompt = (f"LOCKED CHAPTER: {chapter}.\n"
                               f"USE ONLY this textbook context:\n---\n{context}\n---\n"
-                              f"Provide a brief 2-sentence summary of the main concepts of this chapter for a 10th-grade student. Do not include any conversational filler.\n"
-                              f"IMPORTANT: Do not use any markdown formatting, asterisks (*), or double asterisks (**). Output ONLY clean, plain text.")
+                              f"Summarize the main concepts of this chapter in a single sentence of under 80 characters. Do not use asterisks or markdown.")
                 
                 try:
-                    concept_summary = _run_llm([{"role": "user", "content": prompt}], max_tokens=150)
+                    concept_summary = _run_llm([{"role": "user", "content": prompt}], max_tokens=60)
                     concept_summary = concept_summary.replace("*", "").strip()
-                    summary_text += f"\n\nConcepts Discussed:\n{concept_summary}"
+                    summary_text += f"\nSummary: {concept_summary}"
                 except Exception as e:
                     print(f"--- [ERROR] Failed to generate concept summary for SMS: {e} ---")
             

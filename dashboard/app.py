@@ -1,10 +1,10 @@
-# Hot-reload trigger comment - V6
+# Hot-reload trigger comment - V10
 import streamlit as st
 import requests
 import time
 import os
 import base64
-from components import render_kpis, render_chapter_performance, render_live_monitor
+from components import render_kpis, render_live_monitor, render_popularity_chart
 
 # Page Configuration
 st.set_page_config(
@@ -77,20 +77,17 @@ with col_left:
 with col_right:
     # Floating KPI cards on the top right
     render_kpis(kpis)
+    
+    # Horizontal bar chart of the top chapters by study volume
+    render_popularity_chart(chapters)
 
 st.markdown('</div>', unsafe_allow_html=True)
 
 # Spacing separator to push bottom panels downward below student desk and waves
 st.markdown('<div class="section-spacer"></div>', unsafe_allow_html=True)
 
-# BOTTOM SECTION (Live Monitor & Quiz Accuracy Panels)
-bottom_col1, bottom_col2 = st.columns([7, 5], gap="large")
-
-with bottom_col1:
-    render_live_monitor(live_data)
-    # Refresh Telemetry button below the table
-    if st.button("🔄 Refresh Telemetry"):
-        st.rerun()
-
-with bottom_col2:
-    render_chapter_performance(chapters)
+# BOTTOM SECTION (Live Monitor)
+render_live_monitor(live_data)
+# Refresh Telemetry button below the table
+if st.button("🔄 Refresh Telemetry"):
+    st.rerun()

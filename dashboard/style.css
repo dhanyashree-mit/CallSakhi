@@ -247,7 +247,7 @@ div[data-testid="stMetric"] {
 }
 
 /* --- Bottom Panel Sections --- */
-.dashboard-panel, .stPlotlyChart, div[data-testid="stPlotlyChart"] {
+.dashboard-panel {
     background: rgba(8, 16, 32, 0.5) !important;
     backdrop-filter: blur(16px) !important;
     -webkit-backdrop-filter: blur(16px) !important;
@@ -257,6 +257,19 @@ div[data-testid="stMetric"] {
     box-sizing: border-box !important;
     margin-bottom: 15px !important;
     height: 440px !important; /* Fixed height to match both panels */
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+.stPlotlyChart, div[data-testid="stPlotlyChart"] {
+    background: rgba(8, 16, 32, 0.5) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+    border-radius: 16px !important;
+    padding: 16px 20px !important;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.4) !important;
+    box-sizing: border-box !important;
+    margin-bottom: 15px !important;
     display: flex !important;
     flex-direction: column !important;
 }
@@ -347,7 +360,7 @@ div[data-testid="stMetric"] {
 
 /* Vertical Spacer to separate Hero artwork from bottom panels */
 .section-spacer {
-    height: 350px !important;
+    height: 40px !important;
 }
 
 /* Table Scrollable Container styling */
