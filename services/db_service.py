@@ -1,44 +1,78 @@
 import os
-import httpx
+from pymongo import MongoClient
+import certifi
 from dotenv import load_dotenv
 
 load_dotenv()
 
-SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+MONGODB_URI = os.getenv("MONGODB_URI")
+DB_NAME = "redrob"
 
-_headers = {
-    "apikey": SUPABASE_KEY,
-    "Authorization": f"Bearer {SUPABASE_KEY}",
-    "Content-Type": "application/json",
-    "Prefer": "return=minimal",
-}
+client = None
+
+def get_db():
+    global client
+    if not client:
+        try:
+            client = MongoClient(
+                MONGODB_URI,
+                tls=True,
+                tlsCAFile=certifi.where(),
+                tlsAllowInvalidCertificates=True,
+                serverSelectionTimeoutMS=5000
+            )
+            # Ping to check connection
+            client.admin.command('ping')
+        except Exception as e:
+            print(f"[DB ERROR] Could not connect to MongoDB: {e}")
+            return None
+    return client[DB_NAME]
+
+def save_application(candidate_data):
+    try:
+        db = get_db()
+        if db is not None:
+            db.applications.insert_one(candidate_data)
+            print(f"[DB] Saved application for {candidate_data.get('phone', 'Unknown')}")
+    except Exception as e:
+        print(f"[DB ERROR] Failed to save application: {e}")
+
+def get_candidate_profile(phone_number):
+    try:
+        db = get_db()
+        if db is not None:
+            profile = db.applications.find_one(
+                {"phone": phone_number},
+                sort=[("timestamp", -1)] # Get most recent
+            )
+            if profile:
+                # Remove ObjectId to make it JSON serializable if needed
+                profile.pop("_id", None)
+            return profile
+    except Exception as e:
+        print(f"[DB ERROR] Failed to fetch profile: {e}")
+    return None
 
 def save_message(call_sid, speaker, message):
+    # Optional: Log conversations to MongoDB instead of Supabase
     try:
-        data = {
-            "call_sid": call_sid,
-            "speaker": speaker,
-            "message": message,
-        }
-        url = f"{SUPABASE_URL}/rest/v1/call_messages"
-        response = httpx.post(url, json=data, headers=_headers)
-        response.raise_for_status()
-        print(f"[DB] Saved {speaker} message")
+        db = get_db()
+        if db is not None:
+            db.call_messages.insert_one({
+                "call_sid": call_sid,
+                "speaker": speaker,
+                "message": message,
+                "timestamp": __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+            })
     except Exception as e:
-        print(f"[DB ERROR] Failed to save {speaker} message to Supabase: {e}")
+        print(f"[DB ERROR] Failed to save {speaker} message: {e}")
 
 def get_conversation_history(call_sid):
     try:
-        headers = {
-            "apikey": SUPABASE_KEY,
-            "Authorization": f"Bearer {SUPABASE_KEY}",
-            "Content-Type": "application/json",
-        }
-        url = f"{SUPABASE_URL}/rest/v1/call_messages?call_sid=eq.{call_sid}&order=id.asc"
-        response = httpx.get(url, headers=headers)
-        response.raise_for_status()
-        return response.json()
+        db = get_db()
+        if db is not None:
+            cursor = db.call_messages.find({"call_sid": call_sid}).sort("timestamp", 1)
+            return list(cursor)
     except Exception as e:
-        print(f"[DB ERROR] Failed to fetch conversation history from Supabase: {e}")
-        return []
+        print(f"[DB ERROR] Failed to fetch conversation history: {e}")
+    return []
