@@ -2,6 +2,7 @@
 
 CallSakhi is a state-of-the-art AI-powered voice tutor designed to bridge the educational gap for students in India. It enables students to study Science chapters through a natural phone conversation—no internet or smartphone required on the student's end.
 
+[![Demo Video](https://img.shields.io/badge/YouTube-Demo-red)](https://youtu.be/hNNIkeIHB7o)
 ---
 
 ## 🌟 Key Features
@@ -11,6 +12,7 @@ CallSakhi is a state-of-the-art AI-powered voice tutor designed to bridge the ed
   - **Concept Mode**: Explains core definitions and ideas.
   - **Quiz Mode**: Interactive MCQs with scoring.
   - **Revision Mode**: Summary of key exam points.
+  - **Doubt Mode**: To Clear Doubts.
 - **Analytics Dashboard**: A premium **Streamlit** dashboard to track student engagement, accuracy, and call telemetry.
 - **Automated Summaries**: Sends a post-call SMS summary to the student via Twilio.
 
