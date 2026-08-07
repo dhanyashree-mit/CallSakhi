@@ -2,8 +2,11 @@
 
 CallSakhi is a state-of-the-art AI-powered voice tutor designed to bridge the educational gap for students in India. It enables students to study Science chapters through a natural phone conversation—no internet or smartphone required on the student's end.
 
-[![Demo Video](https://img.shields.io/badge/YouTube-Demo-red)](https://youtu.be/hNNIkeIHB7o)
+
 ---
+## 🔗 Project Links
+
+- **Demo Video:** https://youtu.be/hNNIkeIHB7o
 
 ## 🌟 Key Features
 - **Voice-First Learning**: Natural conversation with "Savitri," a strict but helpful Science tutor.
