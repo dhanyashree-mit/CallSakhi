@@ -9,7 +9,7 @@ CallSakhi is a state-of-the-art AI-powered voice tutor designed to bridge the ed
 - **Demo Video:** https://youtu.be/hNNIkeIHB7o
 
 ## 🌟 Key Features
-- **Voice-First Learning**: Natural conversation with "Savitri," a strict but helpful Science tutor.
+- **Voice-First Learning**: Natural conversation , a strict but helpful Science tutor.
 - **RAG Powered**: Uses **MongoDB Atlas Vector Search** to ensure the AI only teaches from verified textbook content.
 - **Multi-Mode Education**:
   - **Concept Mode**: Explains core definitions and ideas.
